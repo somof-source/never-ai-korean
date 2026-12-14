@@ -54,8 +54,16 @@ FORMULA = [
     (r"^(?:또한|이처럼|따라서|이를 통해|이와 같이|결론적으로|요컨대),?\s", "문두 연결어"),
 ]
 
+# 숫자로 묶어 강조(「다섯 가지 핵심」 「세 걸음」 「두 축」): 제목에 있으면 바로, 본문은 세 번 넘게 나오면
+NUM_FRAME = re.compile(r"(?:(?<![가-힣])(?:한|두|세|네|다섯|여섯|일곱|여덟|아홉|열)|(?<!\d)\d{1,2})\s?(?:가지(?!고|다|신|셨|런|는 )|걸음|축(?!하|제|구|복|소|적)|기둥|요소|원칙|비결|법칙|단계(?!적))")
+# 주어와 겉도는 만능 술어(「온도는 ~를 말합니다」)
+GENERIC_PRED = re.compile(r"[가-힣A-Za-z]+(?:은|는) [^.?!]{4,60}?(?:을|를) (?:말합니다|뜻합니다|의미합니다|가리킵니다|말한다|뜻한다|의미한다)")
+# 뭉뚱그린 말(「이 방향으로 씁니다」)
+VAGUE = re.compile(r"(?:이|그|같은) (?:방향|흐름|결)(?:으로|대로|로)")
+
 EN_PAREN = re.compile(r"\((?:[A-Za-z][A-Za-z .,&'\-/]{2,})\)")
 CITE_PAREN = re.compile(r"\([^()]{0,80}?(?:19|20)\d\d[^()]{0,30}\)")
+heading_lines = {}
 DASH = re.compile("[\u2014\u2013]")  # 엠 대시 · 엔 대시
 EMOJI = re.compile("[\U0001F300-\U0001FAFF\U00002700-\U000027BF\U0001F000-\U0001F2FF\u2600-\u26FF]")
 
@@ -124,6 +132,8 @@ def hangul_len(s):
 
 
 def check(text):
+    global heading_lines
+    heading_lines = {i: True for i, raw in enumerate(text.splitlines(), 1) if re.match(r"^\s{0,3}#{1,6}\s", raw)}
     lines = clean_lines(text)
     sents = sentences(lines)
     report = {"sentences": len(sents), "chars": sum(hangul_len(s) for _, s in lines), "findings": []}
@@ -160,7 +170,8 @@ def check(text):
     if len(run) >= 3:
         add("짧은 문장", run[0][0], f"짧은 문장 {len(run)}개가 연달아 나와요: 이어지는 생각은 한 문장으로", " / ".join(x for _, x in run))
 
-    # 3. 낱말 · 자료 옮기기 · 공식
+    # 3. 낱말 · 자료 옮기기 · 공식 · 숫자 묶음 · 술어
+    num_hits = []
     for n, s in lines:
         quoted = re.sub(r"[“\"「『‘'][^”\"」』’']{0,300}[”\"」』’']", " ", s)  # 따옴표 안(남의 말)은 빼요
         for group, kind in ((AI_WORDS, "AI 낱말"), (PUFFED, "부풀린 말"), (SOURCE_NARRATION, "자료 옮기기"), (FORMULA, "공식 · 예고")):
@@ -168,12 +179,25 @@ def check(text):
                 m = re.search(pat, quoted)
                 if m:
                     add(kind, n, msg, around(s, quoted, m.start()))
+        for m in NUM_FRAME.finditer(quoted):
+            num_hits.append((n, m.group(0), around(s, quoted, m.start()), heading_lines.get(n, False)))
+        m = GENERIC_PRED.search(quoted)
+        if m:
+            add("술어", n, "주어에 맞는 술어인지 보세요(✕ 온도는 ~를 말합니다 → ○ 온도는 ~를 다루는 개념입니다)", around(s, quoted, m.start()))
+        m = VAGUE.search(quoted)
+        if m:
+            add("뭉뚱그린 말", n, f"「{m.group(0)}」: 무엇을 하는지 그대로 쓰거나 빼요", around(s, quoted, m.start()))
         for m in EN_PAREN.finditer(s):
             add("영어 괄호", n, f"영어 괄호 {m.group(0)}: 독자가 아는 말이면 빼요", around(s, s, m.start()))
         if DASH.search(s):
             add("줄표", n, "줄표(긴 가로줄 · 엠 대시) → 마침표 · 쉼표", s)
         if EMOJI.search(s):
             add("이모지", n, "이모지를 빼요", s)
+
+    many = len(num_hits) >= 3
+    for n, w, snip, is_head in num_hits:
+        if is_head or many:
+            add("숫자 묶음", n, f"「{w}」: 숫자로 묶어 강조하는 버릇이에요{' (제목)' if is_head else f' (글 전체에 {len(num_hits)}번)'}", snip)
 
     cites = sum(len(CITE_PAREN.findall(s)) for _, s in lines)
     report["citations"] = cites
