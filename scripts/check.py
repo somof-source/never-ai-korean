@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""AI 티 검사기 — 한국어 글에서 AI 티가 나는 자리를 찾아 줄 번호와 함께 보여 준다.
+"""AI 티 검사기: 한국어 글에서 AI 티가 나는 자리를 찾아 줄 번호와 함께 보여 준다.
 
 쓰는 법
   python3 check.py 글.md
@@ -56,7 +56,7 @@ FORMULA = [
 
 EN_PAREN = re.compile(r"\((?:[A-Za-z][A-Za-z .,&'\-/]{2,})\)")
 CITE_PAREN = re.compile(r"\([^()]{0,80}?(?:19|20)\d\d[^()]{0,30}\)")
-DASH = re.compile(r"[—–]")
+DASH = re.compile(r"[:–]")
 EMOJI = re.compile("[\U0001F300-\U0001FAFF\U00002700-\U000027BF\U0001F000-\U0001F2FF\u2600-\u26FF]")
 
 
@@ -111,6 +111,14 @@ def ending(sent):
     return "기타"
 
 
+def around(line, masked, pos):
+    """걸린 자리가 든 문장만 보여 준다(줄이 길 때)."""
+    starts = [0] + [m.end() for m in re.finditer(r"[.!?…]\s+", masked)]
+    st = max(x for x in starts if x <= pos)
+    nxt = [x for x in starts if x > pos]
+    return line[st:(nxt[0] if nxt else len(line))].strip()
+
+
 def hangul_len(s):
     return sum(1 for ch in s if not ch.isspace())
 
@@ -137,7 +145,7 @@ def check(text):
         if run > best:
             best, best_at = run, n
         if run == 5:
-            add("어미", n, "「~니다」가 다섯 번 넘게 이어져요 — 하나를 「~일 수도 있습니다 · ~하지 마세요 · ~죠 · ~했던 겁니다」로", s)
+            add("어미", n, "「~니다」가 다섯 번 넘게 이어져요: 하나를 「~일 수도 있습니다 · ~하지 마세요 · ~죠 · ~했던 겁니다」로", s)
     report["nida_longest_run"] = best
 
     # 2. 짧은 문장 연타
@@ -147,10 +155,10 @@ def check(text):
             run.append((n, s))
         else:
             if len(run) >= 3:
-                add("짧은 문장", run[0][0], f"짧은 문장 {len(run)}개가 연달아 나와요 — 이어지는 생각은 한 문장으로", " / ".join(x for _, x in run))
+                add("짧은 문장", run[0][0], f"짧은 문장 {len(run)}개가 연달아 나와요: 이어지는 생각은 한 문장으로", " / ".join(x for _, x in run))
             run = []
     if len(run) >= 3:
-        add("짧은 문장", run[0][0], f"짧은 문장 {len(run)}개가 연달아 나와요 — 이어지는 생각은 한 문장으로", " / ".join(x for _, x in run))
+        add("짧은 문장", run[0][0], f"짧은 문장 {len(run)}개가 연달아 나와요: 이어지는 생각은 한 문장으로", " / ".join(x for _, x in run))
 
     # 3. 낱말 · 자료 옮기기 · 공식
     for n, s in lines:
@@ -159,11 +167,11 @@ def check(text):
             for pat, msg in group:
                 m = re.search(pat, quoted)
                 if m:
-                    add(kind, n, msg, s)
+                    add(kind, n, msg, around(s, quoted, m.start()))
         for m in EN_PAREN.finditer(s):
-            add("영어 괄호", n, f"영어 괄호 {m.group(0)} — 독자가 아는 말이면 빼요", s)
+            add("영어 괄호", n, f"영어 괄호 {m.group(0)}: 독자가 아는 말이면 빼요", around(s, s, m.start()))
         if DASH.search(s):
-            add("줄표", n, "줄표(— –) → 마침표 · 쉼표", s)
+            add("줄표", n, "줄표(: –) → 마침표 · 쉼표", s)
         if EMOJI.search(s):
             add("이모지", n, "이모지를 빼요", s)
 
@@ -171,7 +179,7 @@ def check(text):
     report["citations"] = cites
     per_k = cites / max(1, report["chars"]) * 1000
     if cites >= 3 and per_k > 2:
-        add("출처", 0, f"출처 괄호가 {cites}개(1,000자에 {per_k:.1f}개)예요 — 주장을 바로 받치는 것만 남기고, 곁가지 연구는 빼요", "")
+        add("출처", 0, f"출처 괄호가 {cites}개(1,000자에 {per_k:.1f}개)예요: 주장을 바로 받치는 것만 남기고, 곁가지 연구는 빼요", "")
     return report
 
 
