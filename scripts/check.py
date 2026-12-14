@@ -58,7 +58,7 @@ FORMULA = [
 NUM_FRAME = re.compile(r"(?:(?<![가-힣])(?:한|두|세|네|다섯|여섯|일곱|여덟|아홉|열)|(?<!\d)\d{1,2})\s?(?:가지(?!고|다|신|셨|런|는 )|걸음|축(?!하|제|구|복|소|적)|기둥|요소|원칙|비결|법칙|단계(?!적))")
 # 주어와 겉도는 만능 술어(「온도는 ~를 말합니다」)
 GENERIC_PRED = re.compile(r"[가-힣A-Za-z]+(?:은|는) [^.?!]{4,60}?(?:을|를) (?:말합니다|뜻합니다|의미합니다|가리킵니다|말한다|뜻한다|의미한다)")
-# 뭉뚱그린 말(「이 방향으로 씁니다」)
+# 사람은 안 쓰는 말(「이 방향으로 씁니다」)
 VAGUE = re.compile(r"(?:이|그|같은) (?:방향|흐름|결)(?:으로|대로|로)")
 
 EN_PAREN = re.compile(r"\((?:[A-Za-z][A-Za-z .,&'\-/]{2,})\)")
@@ -186,7 +186,7 @@ def check(text):
             add("술어", n, "주어에 맞는 술어인지 보세요(✕ 온도는 ~를 말합니다 → ○ 온도는 ~를 다루는 개념입니다)", around(s, quoted, m.start()))
         m = VAGUE.search(quoted)
         if m:
-            add("뭉뚱그린 말", n, f"「{m.group(0)}」: 무엇을 하는지 그대로 쓰거나 빼요", around(s, quoted, m.start()))
+            add("AI 낱말", n, f"「{m.group(0)}」: 사람은 이런 말을 안 해요. 빼요", around(s, quoted, m.start()))
         for m in EN_PAREN.finditer(s):
             add("영어 괄호", n, f"영어 괄호 {m.group(0)}: 독자가 아는 말이면 빼요", around(s, s, m.start()))
         if DASH.search(s):
