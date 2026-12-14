@@ -56,7 +56,7 @@ FORMULA = [
 
 EN_PAREN = re.compile(r"\((?:[A-Za-z][A-Za-z .,&'\-/]{2,})\)")
 CITE_PAREN = re.compile(r"\([^()]{0,80}?(?:19|20)\d\d[^()]{0,30}\)")
-DASH = re.compile(r"[:–]")
+DASH = re.compile("[\u2014\u2013]")  # 엠 대시 · 엔 대시
 EMOJI = re.compile("[\U0001F300-\U0001FAFF\U00002700-\U000027BF\U0001F000-\U0001F2FF\u2600-\u26FF]")
 
 
@@ -171,7 +171,7 @@ def check(text):
         for m in EN_PAREN.finditer(s):
             add("영어 괄호", n, f"영어 괄호 {m.group(0)}: 독자가 아는 말이면 빼요", around(s, s, m.start()))
         if DASH.search(s):
-            add("줄표", n, "줄표(: –) → 마침표 · 쉼표", s)
+            add("줄표", n, "줄표(긴 가로줄 · 엠 대시) → 마침표 · 쉼표", s)
         if EMOJI.search(s):
             add("이모지", n, "이모지를 빼요", s)
 
