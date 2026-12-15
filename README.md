@@ -38,6 +38,10 @@ git clone https://github.com/somof-source/never-ai-korean ~/.claude/skills/never
 
 그다음 대화에서 「이 글 AI 티 빼 줘」, 「사람이 쓴 것처럼 써 줘」, 「never-ai-korean 스킬대로 블로그 글 써 줘」라고 하면 됩니다.
 
+**Claude 앱(웹 · 데스크톱)**
+
+[Releases](https://github.com/somof-source/never-ai-korean/releases/latest)에서 `never-ai-korean.zip`을 받아, Claude 설정의 스킬 메뉴에서 그대로 올리면 됩니다. 압축 파일에는 스킬에 드는 것(`SKILL.md` · `references/` · `scripts/`)만 들어 있어요.
+
 **다른 에이전트(Codex · Cursor · ChatGPT 프로젝트 등)**
 
 `SKILL.md`를 시스템 지침이나 프로젝트 규칙에 붙여 넣고, `references/` 파일은 필요할 때 함께 넣어 주세요.
